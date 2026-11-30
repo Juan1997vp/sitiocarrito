@@ -16,14 +16,6 @@ npm start
 
 Abre <http://localhost:3000>. Para usar solo la demostración no hacen falta credenciales. El servidor guarda pedidos e inventario en `.data/store.json`, creado automáticamente; los perfiles, favoritos y carrito de cliente de demostración se guardan en el navegador. Las ventas y reservas actualizan el inventario del servidor y quedan visibles en la tienda y en el panel administrativo, que se sincronizan automáticamente mientras están abiertos. No borres ese archivo mientras la tienda está ejecutándose.
 
-### Conectar Supabase
-
-1. En el SQL Editor de tu proyecto Supabase, ejecuta [`supabase.sql`](./supabase.sql).
-2. En el `.env` del servidor o en las variables privadas del hosting, configura `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (Project URL y `service_role` secret key). Mantén esta clave solo en el backend; no la pongas en los archivos `public`.
-3. Instala dependencias y reinicia el servidor. Al iniciar, cargará el estado existente de la tabla `store_state`; si está vacía, guardará ahí el estado de la tienda. `/api/health` indicará `storage: "supabase"` cuando esté conectado.
-
-La conexión almacena pedidos, inventario, productos administrados, cupones, notificaciones y solicitudes de soporte como un documento JSONB. Las credenciales no están incluidas en el repositorio; sin ambas variables la tienda seguirá usando almacenamiento local.
-
 ## Administración
 
 El panel se encuentra en <http://localhost:3000/admin>. Sus API validan un token firmado en una cookie `HttpOnly`, `SameSite=Strict`, con expiración y límite de intentos. Las rutas administrativas requieren iniciar sesión; no existe una contraseña predeterminada.
