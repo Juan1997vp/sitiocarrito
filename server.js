@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { createClient } from '@supabase/supabase-js';
 import { MercadoPagoConfig, Payment, Preference } from 'mercadopago';
 import { categories, demoCoupons, products as seedProducts, renderProductIllustration, storeConfig } from './catalog.js';
 
@@ -15,6 +16,8 @@ const baseUrl = process.env.BASE_URL
     || process.env.RENDER_EXTERNAL_URL
     || `http://localhost:${port}`;
 const accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN;
+const supabaseUrl = process.env.SUPABASE_URL?.trim();
+const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
 const adminSessionSecret = process.env.ADMIN_SESSION_SECRET;
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +30,12 @@ const orderStates = ['recibido', 'pago pendiente', 'preparando', 'enviado', 'ent
 const paymentStates = ['pendiente', 'aprobado', 'rechazado', 'reembolsado'];
 const attempts = new Map();
 const supportAttempts = new Map();
+if (Boolean(supabaseUrl) !== Boolean(supabaseServiceRoleKey)) {
+    throw new Error('Configura SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY juntos, o deja ambos vacíos para usar almacenamiento local.');
+}
+const supabase = supabaseUrl
+    ? createClient(supabaseUrl, supabaseServiceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
+    : null;
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '30kb' }));
@@ -69,13 +78,44 @@ database.supportRequests ||= [];
 database.coupons ||= demoCoupons;
 if (!fs.existsSync(databasePath)) fs.writeFileSync(databasePath, JSON.stringify(database, null, 2));
 
+let saveQueue = Promise.resolve();
 function saveDatabase() {
+    if (supabase) {
+        const snapshot = structuredClone(database);
+        saveQueue = saveQueue.then(async () => {
+            const { error } = await supabase.from('store_state').upsert({ id: 1, data: snapshot, updated_at: new Date().toISOString() });
+            if (error) throw error;
+        }).catch((error) => console.error('No se pudo guardar en Supabase:', error.message));
+        return saveQueue;
+    }
     const temporaryPath = `${databasePath}.tmp`;
     fs.writeFileSync(temporaryPath, JSON.stringify(database, null, 2));
     fs.renameSync(temporaryPath, databasePath);
 }
 
-if (inventoryUpdated) saveDatabase();
+async function loadDatabase() {
+    if (!supabase) return;
+    const { data, error } = await supabase.from('store_state').select('data').eq('id', 1).maybeSingle();
+    if (error) throw new Error(`No se pudo leer el estado de Supabase: ${error.message}`);
+    if (data?.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
+        database = { ...structuredClone(defaultDatabase), ...data.data };
+        database.products ||= [];
+        database.inventory ||= {};
+        database.productOverrides ||= {};
+        database.orders ||= [];
+        database.inventoryMovements ||= [];
+        database.notifications ||= [];
+        database.supportRequests ||= [];
+        database.coupons ||= demoCoupons;
+        for (const product of seedProducts) {
+            database.inventory[product.id] ||= structuredClone(product.inventory);
+        }
+    } else {
+        await saveDatabase();
+    }
+}
+
+if (inventoryUpdated && !supabase) saveDatabase();
 
 function currentProducts() {
     const seeded = seedProducts
@@ -344,7 +384,7 @@ app.get('/script.js', (request, response) => response.sendFile(path.join(root, '
 app.get('/catalog.js', (request, response) => response.sendFile(path.join(root, 'catalog.js')));
 app.get('/admin', (request, response) => response.sendFile(path.join(root, 'admin.html')));
 app.get('/admin.js', (request, response) => response.sendFile(path.join(root, 'admin.js')));
-app.get('/api/health', (request, response) => response.json({ ok: true, paymentMode: accessToken ? 'mercadopago-configured' : 'simulation' }));
+app.get('/api/health', (request, response) => response.json({ ok: true, storage: supabase ? 'supabase' : 'local', paymentMode: accessToken ? 'mercadopago-configured' : 'simulation' }));
 app.get('/api/config', (request, response) => response.json({
     currency: storeConfig.currency,
     taxRate: storeConfig.taxRate,
@@ -830,6 +870,8 @@ function updatePaymentStatus(order, paymentStatus) {
     saveDatabase();
     return null;
 }
+
+await loadDatabase();
 
 if (process.env.VERCEL) {
     console.info(`Ritmo Sport disponible en ${baseUrl}`);
