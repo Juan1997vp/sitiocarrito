@@ -339,22 +339,29 @@ function verifyWebhookSignature(request) {
 
 const colombiaPageDirectory = path.join(root, 'paginawebcensa');
 const colombiaPagePath = path.join(colombiaPageDirectory, 'index.html');
+const isColombiaFutbolDeployment = /colombia[-]futbol[-]club[-]manizales/i.test(deploymentDomain || '');
 
 function sendColombiaPage(request, response) {
     const siteUrl = baseUrl.replace(/\/$/, '');
-    const html = fs.readFileSync(colombiaPagePath, 'utf8').replaceAll('{{SITE_URL}}', siteUrl);
+    const html = fs.readFileSync(colombiaPagePath, 'utf8')
+        .replaceAll('https://juan1997vp.github.io/sitiocarrito', siteUrl);
     response.type('html').send(html);
 }
 
-app.get(['/', '/index.html'], sendColombiaPage);
-app.get('/robots.txt', (request, response) => {
-    response.type('text/plain').send(`User-agent: *\nAllow: /\n\nSitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml\n`);
-});
-app.get('/sitemap.xml', (request, response) => {
-    const siteUrl = baseUrl.replace(/\/$/, '');
-    response.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${siteUrl}/</loc></url>\n</urlset>\n`);
-});
-app.use('/images', express.static(path.join(colombiaPageDirectory, 'images'), { maxAge: '1d' }));
+if (isColombiaFutbolDeployment) {
+    app.get(['/', '/index.html'], sendColombiaPage);
+    app.get('/robots.txt', (request, response) => {
+        response.type('text/plain').send(`User-agent: *\nAllow: /\n\nSitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml\n`);
+    });
+    app.get('/sitemap.xml', (request, response) => {
+        const siteUrl = baseUrl.replace(/\/$/, '');
+        response.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${siteUrl}/</loc></url>\n</urlset>\n`);
+    });
+    app.use('/images', express.static(path.join(colombiaPageDirectory, 'images'), { maxAge: '1d' }));
+} else {
+    app.get(['/', '/index.html'], (request, response) => response.sendFile(path.join(root, 'index.html')));
+    app.use('/images', express.static(path.join(colombiaPageDirectory, 'images'), { maxAge: '1d' }));
+}
 app.get('/styles.css', (request, response) => response.sendFile(path.join(root, 'styles.css')));
 app.get('/admin.css', (request, response) => response.sendFile(path.join(root, 'admin.css')));
 app.get('/script.js', (request, response) => response.sendFile(path.join(root, 'script.js')));
