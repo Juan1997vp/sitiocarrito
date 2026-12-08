@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://juan1997vp.github.io/sitiocarrito/sitemap.xml
