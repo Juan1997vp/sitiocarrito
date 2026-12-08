@@ -9,3 +9,4 @@ const staticFiles = ['index.html', 'styles.css', 'script.js', 'catalog.js', 'adm
 await mkdir(publicDirectory, { recursive: true });
 await Promise.all(staticFiles.map((file) => cp(path.join(root, file), path.join(publicDirectory, file))));
 await cp(path.join(root, 'assets'), path.join(publicDirectory, 'assets'), { recursive: true });
+await cp(path.join(root, 'paginawebcensa'), publicDirectory, { recursive: true });

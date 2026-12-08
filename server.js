@@ -35,7 +35,7 @@ app.use((request, response, next) => {
     response.set('X-Frame-Options', 'DENY');
     response.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     response.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    response.set('Content-Security-Policy', "default-src 'self'; img-src 'self' https://images.unsplash.com data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'");
+    response.set('Content-Security-Policy', "default-src 'self'; img-src 'self' https://images.unsplash.com data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'self'; form-action 'self'");
     next();
 });
 
@@ -337,7 +337,24 @@ function verifyWebhookSignature(request) {
     return received.length === expected.length && crypto.timingSafeEqual(received, expected);
 }
 
-app.get(['/', '/index.html'], (request, response) => response.sendFile(path.join(root, 'index.html')));
+const colombiaPageDirectory = path.join(root, 'paginawebcensa');
+const colombiaPagePath = path.join(colombiaPageDirectory, 'index.html');
+
+function sendColombiaPage(request, response) {
+    const siteUrl = baseUrl.replace(/\/$/, '');
+    const html = fs.readFileSync(colombiaPagePath, 'utf8').replaceAll('{{SITE_URL}}', siteUrl);
+    response.type('html').send(html);
+}
+
+app.get(['/', '/index.html'], sendColombiaPage);
+app.get('/robots.txt', (request, response) => {
+    response.type('text/plain').send(`User-agent: *\nAllow: /\n\nSitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml\n`);
+});
+app.get('/sitemap.xml', (request, response) => {
+    const siteUrl = baseUrl.replace(/\/$/, '');
+    response.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${siteUrl}/</loc></url>\n</urlset>\n`);
+});
+app.use('/images', express.static(path.join(colombiaPageDirectory, 'images'), { maxAge: '1d' }));
 app.get('/styles.css', (request, response) => response.sendFile(path.join(root, 'styles.css')));
 app.get('/admin.css', (request, response) => response.sendFile(path.join(root, 'admin.css')));
 app.get('/script.js', (request, response) => response.sendFile(path.join(root, 'script.js')));

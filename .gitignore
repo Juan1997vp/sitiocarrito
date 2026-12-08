@@ -3,3 +3,5 @@ node_modules/
 .data/
 /public/
 npm-debug.log*
+.vercel
+.env*
