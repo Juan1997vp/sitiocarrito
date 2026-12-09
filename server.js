@@ -350,6 +350,7 @@ function sendColombiaPage(request, response) {
 
 if (isColombiaFutbolDeployment) {
     app.get(['/', '/index.html'], sendColombiaPage);
+    app.get('/favicon.ico', (request, response) => response.sendFile(path.join(colombiaPageDirectory, 'favicon.ico')));
     app.get('/robots.txt', (request, response) => {
         response.type('text/plain').send(`User-agent: *\nAllow: /\n\nSitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml\n`);
     });
