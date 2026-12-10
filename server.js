@@ -359,9 +359,11 @@ if (isColombiaFutbolDeployment) {
         response.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${siteUrl}/</loc></url>\n</urlset>\n`);
     });
     app.use('/images', express.static(path.join(colombiaPageDirectory, 'images'), { maxAge: '1d' }));
+    app.use('/videos', express.static(path.join(colombiaPageDirectory, 'videos'), { maxAge: '1d' }));
 } else {
     app.get(['/', '/index.html'], (request, response) => response.sendFile(path.join(root, 'index.html')));
     app.use('/images', express.static(path.join(colombiaPageDirectory, 'images'), { maxAge: '1d' }));
+    app.use('/videos', express.static(path.join(colombiaPageDirectory, 'videos'), { maxAge: '1d' }));
 }
 app.get('/styles.css', (request, response) => response.sendFile(path.join(root, 'styles.css')));
 app.get('/admin.css', (request, response) => response.sendFile(path.join(root, 'admin.css')));
